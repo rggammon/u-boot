@@ -6,9 +6,12 @@ CONFIG_FTSSP010_SPI_NODM=y
 CONFIG_SF_DEFAULT_MODE=0x0
 # CONFIG_FTGMAC100_NODM is not set
 CONFIG_FTMAC110=y
-# The SD host is an FTSDC010, not an SDHCI: no driver here yet
-# CONFIG_MMC is not set
-# CONFIG_CMD_MMC is not set
+# The SD host is an FTSDC010 (its SDIO revision: the feature register at
+# 0x9C), without driver model: board_mmc_init() registers it
+CONFIG_MMC=y
+CONFIG_CMD_MMC=y
+CONFIG_FTSDC010=y
+CONFIG_FTSDC010_SDIO=y
 # The kernel takes a device tree
 CONFIG_CMD_FDT=y
 # a kernel with its initramfs; the vendor one is 9.6 MiB

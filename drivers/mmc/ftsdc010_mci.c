@@ -178,10 +178,9 @@ static int ftsdc010_wait(struct ftsdc010_mmc __iomem *regs, uint32_t mask)
 /*
  * u-boot mmc api
  */
-static int ftsdc010_request(struct udevice *dev, struct mmc_cmd *cmd,
+static int ftsdc010_do_request(struct mmc *mmc, struct mmc_cmd *cmd,
 	struct mmc_data *data)
 {
-	struct mmc *mmc = mmc_get_mmc_dev(dev);
 	int ret = -EOPNOTSUPP;
 	uint32_t len = 0;
 	struct ftsdc010_chip *chip = mmc->priv;
@@ -282,9 +281,8 @@ static int ftsdc010_request(struct udevice *dev, struct mmc_cmd *cmd,
 	return ret;
 }
 
-static int ftsdc010_set_ios(struct udevice *dev)
+static int ftsdc010_do_set_ios(struct mmc *mmc)
 {
-	struct mmc *mmc = mmc_get_mmc_dev(dev);
 	struct ftsdc010_chip *chip = mmc->priv;
 	struct ftsdc010_mmc __iomem *regs = chip->regs;
 
@@ -306,17 +304,15 @@ static int ftsdc010_set_ios(struct udevice *dev)
 	return 0;
 }
 
-static int ftsdc010_get_cd(struct udevice *dev)
+static int ftsdc010_do_get_cd(struct mmc *mmc)
 {
-	struct mmc *mmc = mmc_get_mmc_dev(dev);
 	struct ftsdc010_chip *chip = mmc->priv;
 	struct ftsdc010_mmc __iomem *regs = chip->regs;
 	return !(readl(&regs->status) & FTSDC010_STATUS_CARD_DETECT);
 }
 
-static int ftsdc010_get_wp(struct udevice *dev)
+static int ftsdc010_do_get_wp(struct mmc *mmc)
 {
-	struct mmc *mmc = mmc_get_mmc_dev(dev);
 	struct ftsdc010_chip *chip = mmc->priv;
 	struct ftsdc010_mmc __iomem *regs = chip->regs;
 	if (readl(&regs->status) & FTSDC010_STATUS_WRITE_PROT) {
@@ -356,6 +352,28 @@ static int ftsdc010_init(struct mmc *mmc)
 	return 0;
 }
 
+#if CONFIG_IS_ENABLED(DM_MMC)
+static int ftsdc010_request(struct udevice *dev, struct mmc_cmd *cmd,
+	struct mmc_data *data)
+{
+	return ftsdc010_do_request(mmc_get_mmc_dev(dev), cmd, data);
+}
+
+static int ftsdc010_set_ios(struct udevice *dev)
+{
+	return ftsdc010_do_set_ios(mmc_get_mmc_dev(dev));
+}
+
+static int ftsdc010_get_cd(struct udevice *dev)
+{
+	return ftsdc010_do_get_cd(mmc_get_mmc_dev(dev));
+}
+
+static int ftsdc010_get_wp(struct udevice *dev)
+{
+	return ftsdc010_do_get_wp(mmc_get_mmc_dev(dev));
+}
+
 static int ftsdc010_probe(struct udevice *dev)
 {
 	struct mmc *mmc = mmc_get_mmc_dev(dev);
@@ -368,6 +386,7 @@ const struct dm_mmc_ops dm_ftsdc010_mmc_ops = {
 	.get_cd		= ftsdc010_get_cd,
 	.get_wp		= ftsdc010_get_wp,
 };
+#endif
 
 static void ftsdc_setup_cfg(struct mmc_config *cfg, const char *name, int buswidth,
 		     uint caps, u32 max_clk, u32 min_clk)
@@ -387,6 +406,42 @@ static void ftsdc_setup_cfg(struct mmc_config *cfg, const char *name, int buswid
 	cfg->part_type = PART_TYPE_DOS;
 	cfg->b_max = CONFIG_SYS_MMC_MAX_BLK_COUNT;
 }
+
+#if !CONFIG_IS_ENABLED(DM_MMC)
+static const struct mmc_ops ftsdc010_legacy_ops = {
+	.send_cmd	= ftsdc010_do_request,
+	.set_ios	= ftsdc010_do_set_ios,
+	.init		= ftsdc010_init,
+	.getcd		= ftsdc010_do_get_cd,
+	.getwp		= ftsdc010_do_get_wp,
+};
+
+/*
+ * Without driver model (boards whose U-Boot has none, such as the Grain
+ * Media GM8126's): one controller, registered from board_mmc_init().
+ * sclk is the controller's source clock; the card gets at most max_clk.
+ */
+int ftsdc010_mmc_init_legacy(void __iomem *regs, unsigned int sclk,
+			     unsigned int max_clk, int buswidth, unsigned int caps)
+{
+	static struct ftsdc010_chip chip;
+	struct mmc *mmc;
+
+	chip.regs = regs;
+	chip.ioaddr = regs;
+	chip.sclk = sclk;
+	chip.buswidth = buswidth;
+	chip.caps = caps;
+	ftsdc_setup_cfg(&chip.cfg, "ftsdc010", buswidth, caps, max_clk, 400000);
+	chip.cfg.ops = &ftsdc010_legacy_ops;
+
+	mmc = mmc_create(&chip.cfg, &chip);
+	if (!mmc)
+		return -ENOMEM;
+	chip.mmc = mmc;
+	return 0;
+}
+#else
 
 static int ftsdc010_mmc_of_to_plat(struct udevice *dev)
 {
@@ -474,3 +529,4 @@ U_BOOT_DRIVER(ftsdc010_mmc) = {
 	.priv_auto	= sizeof(struct ftsdc_priv),
 	.plat_auto	= sizeof(struct ftsdc010_plat),
 };
+#endif /* DM_MMC */

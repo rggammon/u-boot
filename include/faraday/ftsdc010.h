@@ -58,6 +58,9 @@ struct mmc_host {
 
 /* functions */
 int ftsdc010_mmc_init(int dev_index);
+/* without driver model: register the one controller from board_mmc_init() */
+int ftsdc010_mmc_init_legacy(void __iomem *regs, unsigned int sclk,
+			     unsigned int max_clk, int buswidth, unsigned int caps);
 
 #endif	/* __ASSEMBLY__ */
 
