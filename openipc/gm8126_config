@@ -22,6 +22,8 @@ CONFIG_SYS_BOOTM_LEN=0x2000000
 CONFIG_USE_DEFAULT_ENV_FILE=y
 CONFIG_DEFAULT_ENV_FILE="../../openipc/gm8126-coexist.env"
 # This fork's layout keeps the vendor firmware from 0xD6000, so the boot area
-# may run past OpenIPC's 256 KiB: U-Boot up to 0x50000, the environment there.
-CONFIG_ENV_OFFSET=0x50000
+# may run past OpenIPC's 256 KiB: U-Boot up to 0x50000. The environment goes to
+# 0x60000, in the vendor BurnIn slot's erased tail (0x59000-0xA5FFF), so it can be
+# written and checked before the boot area is.
+CONFIG_ENV_OFFSET=0x60000
 CONFIG_BOARD_SIZE_LIMIT=294912

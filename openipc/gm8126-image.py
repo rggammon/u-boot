@@ -50,9 +50,11 @@ def main():
 
     first = bytearray(b"\xff" * uboot_off)
     hdr = bytearray(HDR)
-    # bootm (what nsboot loads), burn-in, U-Boot and Linux addresses
+    # bootm (what nsboot loads), burn-in, U-Boot and Linux addresses. This
+    # fork's layout keeps the vendor firmware: Linux stays where the vendor's
+    # header put it, 0xD6000, which bootvendor and the vendor's tools read.
     struct.pack_into("<8sIIII", hdr, 0, b"GM8126", uboot_off, uboot_off,
-                     uboot_off, 0x50000)
+                     uboot_off, 0xD6000)
     # page, sector and chip size (log2)
     struct.pack_into("<III", hdr, 0x34, 8, 12, 24)
     hdr[0xFE:0x100] = b"\x55\xaa"
