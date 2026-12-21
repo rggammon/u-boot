@@ -17,7 +17,10 @@
 #include <command.h>
 #include <cpu_func.h>
 #include <spi_flash.h>
+#include <asm/arch/gm8126.h>
 #include <asm/byteorder.h>
+#include <asm/io.h>
+#include <linux/bitops.h>
 #include <linux/kernel.h>
 
 #define VENDOR_HDR_LINUX	0x14
@@ -115,6 +118,19 @@ static int do_bootvendor(struct cmd_tbl *cmdtp, int flag, int argc,
 			(void *)VENDOR_LOAD_ADDR))
 		goto fail;
 	spi_flash_free(flash);
+
+	/*
+	 * What the vendor's BurnIn leaves in the PMU that its 2.6.28 kernel
+	 * relies on but doesn't set itself. Measured on a TV-IP862IC: the PMU
+	 * after BurnIn, after OpenIPC's nsboot and U-Boot, and after the stock
+	 * kernel. Without SCR (0x6C) bit 19 clear, the kernel's MAC receives
+	 * nothing; the others are BurnIn's values, kept for the rest of it.
+	 */
+	clrbits_le32(GM_PMU_REG(0x6C), BIT(19));
+	writel(0x13244104, GM_PMU_REG(0x70));
+	clrsetbits_le32(GM_PMU_CLK_DIV1, BIT(25) | 0xf, 3);
+	setbits_le32(GM_PMU_REG(0x50), 0x0000c000);
+	setbits_le32(GM_PMU_REG(0x60), BIT(18));
 
 	/* As BurnIn's jmp_code(): caches and MMU off, no ATAGs, no machine */
 	cleanup_before_linux();
