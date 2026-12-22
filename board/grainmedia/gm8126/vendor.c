@@ -132,6 +132,16 @@ static int do_bootvendor(struct cmd_tbl *cmdtp, int flag, int argc,
 	setbits_le32(GM_PMU_REG(0x50), 0x0000c000);
 	setbits_le32(GM_PMU_REG(0x60), BIT(18));
 
+	/*
+	 * GPIO0 pin 19 is an active-low reset: the vendor's nsboot pulses it
+	 * and leaves it an output, high. The stock watchDog daemon later
+	 * makes it an output without setting its level, so with the data
+	 * bit left at 0 it holds that reset low and the board hard-hangs
+	 * within seconds. Data first, then direction, so it never dips low.
+	 */
+	writel(BIT(19), GM_GPIO0_BASE + GM_GPIO_SET);
+	setbits_le32(GM_GPIO0_BASE + GM_GPIO_DIR, BIT(19));
+
 	/* As BurnIn's jmp_code(): caches and MMU off, no ATAGs, no machine */
 	cleanup_before_linux();
 	entry = (void *)VENDOR_LOAD_ADDR;
