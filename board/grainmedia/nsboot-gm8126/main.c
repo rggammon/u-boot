@@ -292,8 +292,12 @@ void main(void)
 	ddr_init();
 	if (ddr_test())
 		stop("DDR test failed\n");
+	puts("DDR ok\n");
 	clocks();
 	delay(1000);
+	puts("clocks ");
+	puthex(REG(PMU + 0x30));
+	puts("\n");
 	spi_init();
 
 	/* the system header's "bootm" address; swapped, as the ROM reads it */
@@ -306,6 +310,12 @@ void main(void)
 		puthex(at);
 		stop("\n");
 	}
+	puts("U-Boot ");
+	puthex(hdr[2]);
+	puts(" bytes from ");
+	puthex(at);
+	puts("\n");
 	spi_read(at + IMAGE_HDR, (u8 *)0, hdr[2]);
+	puts("jump\n");
 	jump_to_zero();
 }
